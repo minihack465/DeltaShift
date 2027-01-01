@@ -1,0 +1,49 @@
+name: Build DeltaShift APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: |
+          unzip -o "*.zip"
+
+      - name: Setup Godot and Export Templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Create Debug Keystore
+        run: |
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999
+          mkdir -p ~/.local/share/godot/keystores
+          cp debug.keystore ~/.local/share/godot/keystores/debug.keystore
+
+      - name: Export APK
+        run: |
+          PROJECT_DIR=$(dirname "$(find . -name 'project.godot' | head -n 1)")
+          cd "$PROJECT_DIR"
+          mkdir -p "$GITHUB_WORKSPACE/build"
+          godot --headless --export-debug "Android" "$GITHUB_WORKSPACE/build/DeltaShift.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeltaShift-APK
+          path: build/DeltaShift.apk
